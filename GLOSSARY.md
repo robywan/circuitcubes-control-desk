@@ -26,6 +26,10 @@ _Avoid_: Port, output
 The LEGO Powered Up Remote (88010) used as the physical controller.
 _Avoid_: Controller, pad
 
+**Remote battery**:
+The charge of the Remote's batteries as a percentage, as reported by the Remote itself.
+_Avoid_: Remote voltage, voltaggio del Remote
+
 ### Driving
 
 **Speed step**:

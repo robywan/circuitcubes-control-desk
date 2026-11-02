@@ -20,3 +20,5 @@ Idee rinviate, da riprendere in iterazioni future. Formato: [TODO.md](https://gi
 - [ ] Batteria del Remote (LWP, Hub Property 0x06) #battery-voltage
 - [ ] Scelta del tasto del Freno nelle Impostazioni #brake
 - [ ] Tema scuro (variabili shadcn-vue già predisposte) #settings-sheet
+- [ ] Sheet delle Impostazioni in stile banco #driving-desk
+- [ ] Avviso di Remote battery bassa (soglia 20 % da tarare sul Remote reale) #driving-desk
