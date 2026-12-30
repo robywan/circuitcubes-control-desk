@@ -2,7 +2,7 @@ import { flushPromises, mount } from '@vue/test-utils'
 import { afterEach, expect, it, vi } from 'vitest'
 import HomeView from '../views/HomeView.vue'
 
-import { batteryDevice, connectionButton } from './battery-fixture'
+import { batteryDevice, connectionButton, onlyA } from './battery-fixture'
 
 afterEach(() => {
   vi.useRealTimers()
@@ -90,7 +90,7 @@ it.each(['notifications', 'request'])(
     await flushPromises()
     await view.get('[aria-label="Aumenta marcia"]').trigger('click')
     await flushPromises()
-    expect(messages).toEqual(['b', '+055a+000b+000c'])
+    expect(messages).toEqual(['b', onlyA('+055a')])
     expect(view.text()).toContain('Connesso')
     expect(view.text()).not.toContain('Errore di scrittura')
     expect(disconnect).not.toHaveBeenCalled()

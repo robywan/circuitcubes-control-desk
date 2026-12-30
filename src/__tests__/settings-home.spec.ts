@@ -5,6 +5,7 @@ import {
   batteryDevice,
   batteryNotifications,
   connectionButton,
+  onlyA,
   openSettings,
 } from './battery-fixture'
 
@@ -33,16 +34,16 @@ it('apre le Impostazioni nello Sheet', async () => {
   view.unmount()
 })
 
-const motor = (sheet: DOMWrapper<Element>, name: string) =>
+const settingSwitch = (sheet: DOMWrapper<Element>, name: string) =>
   sheet.get<HTMLButtonElement>(`[role="switch"][aria-label="${name}"]`)
 
 it('mantiene almeno un Driven Channel e ricorda la sua Inversion', async () => {
   const view = mount(HomeView, { attachTo: document.body })
   const sheet = await openSettings(view)
-  const a = motor(sheet, 'Motore A')
-  const b = motor(sheet, 'Motore B')
-  const c = motor(sheet, 'Motore C')
-  const invertB = motor(sheet, 'Inverti motore B')
+  const a = settingSwitch(sheet, 'Motore A')
+  const b = settingSwitch(sheet, 'Motore B')
+  const c = settingSwitch(sheet, 'Motore C')
+  const invertB = settingSwitch(sheet, 'Inverti motore B')
   const group = sheet.get('[role="group"][aria-labelledby="motors-label"]')
   expect(group.get(`#${group.attributes('aria-describedby')}`).text()).toBe(
     'Almeno un motore deve restare selezionato.',
@@ -52,7 +53,7 @@ it('mantiene almeno un Driven Channel e ricorda la sua Inversion', async () => {
   expect(b.attributes('aria-checked')).toBe('false')
   expect(c.attributes('aria-checked')).toBe('false')
   expect(invertB.element.disabled).toBe(true)
-  expect(motor(sheet, 'Inverti motore C').element.disabled).toBe(true)
+  expect(settingSwitch(sheet, 'Inverti motore C').element.disabled).toBe(true)
   await b.trigger('click')
   expect(a.element.disabled).toBe(false)
   await invertB.trigger('click')
@@ -80,9 +81,9 @@ it('salva le impostazioni, consente le modifiche solo con la Locomotive ferma e 
   vi.stubGlobal('navigator', { bluetooth: { requestDevice: async () => device } })
   const view = mount(HomeView, { attachTo: document.body })
   const sheet = await openSettings(view)
-  await motor(sheet, 'Motore B').trigger('click')
-  await motor(sheet, 'Motore A').trigger('click')
-  await motor(sheet, 'Inverti motore B').trigger('click')
+  await settingSwitch(sheet, 'Motore B').trigger('click')
+  await settingSwitch(sheet, 'Motore A').trigger('click')
+  await settingSwitch(sheet, 'Inverti motore B').trigger('click')
   await sheet.get('#min-power').setValue('100')
   await sheet.get('#min-power').trigger('blur')
   await sheet.get('#max-power').setValue('99')
@@ -95,9 +96,9 @@ it('salva le impostazioni, consente le modifiche solo con la Locomotive ferma e 
   view.unmount()
   const reloaded = mount(HomeView, { attachTo: document.body })
   const reloadedSheet = await openSettings(reloaded)
-  expect(motor(reloadedSheet, 'Motore A').attributes('aria-checked')).toBe('false')
-  expect(motor(reloadedSheet, 'Motore B').attributes('aria-checked')).toBe('true')
-  expect(motor(reloadedSheet, 'Inverti motore B').attributes('aria-checked')).toBe('true')
+  expect(settingSwitch(reloadedSheet, 'Motore A').attributes('aria-checked')).toBe('false')
+  expect(settingSwitch(reloadedSheet, 'Motore B').attributes('aria-checked')).toBe('true')
+  expect(settingSwitch(reloadedSheet, 'Inverti motore B').attributes('aria-checked')).toBe('true')
   expect((reloadedSheet.get('#min-power').element as HTMLInputElement).value).toBe('100')
   expect(reloadedSheet.get('button[role="radio"][value="right"]').attributes('aria-checked')).toBe(
     'true',
@@ -121,11 +122,11 @@ it('salva le impostazioni, consente le modifiche solo con la Locomotive ferma e 
   for (const control of reloadedSheet.findAll('[role="radio"], [role="switch"]')) {
     expect((control.element as HTMLButtonElement).disabled).toBe(true)
   }
-  await motor(reloadedSheet, 'Motore A').trigger('click')
-  await motor(reloadedSheet, 'Inverti motore B').trigger('click')
-  expect(motor(reloadedSheet, 'Motore A').attributes('aria-checked')).toBe('false')
-  expect(motor(reloadedSheet, 'Motore B').attributes('aria-checked')).toBe('true')
-  expect(motor(reloadedSheet, 'Inverti motore B').attributes('aria-checked')).toBe('true')
+  await settingSwitch(reloadedSheet, 'Motore A').trigger('click')
+  await settingSwitch(reloadedSheet, 'Inverti motore B').trigger('click')
+  expect(settingSwitch(reloadedSheet, 'Motore A').attributes('aria-checked')).toBe('false')
+  expect(settingSwitch(reloadedSheet, 'Motore B').attributes('aria-checked')).toBe('true')
+  expect(settingSwitch(reloadedSheet, 'Inverti motore B').attributes('aria-checked')).toBe('true')
   reloaded.unmount()
 })
 
@@ -255,7 +256,7 @@ it('applica Inerzia 0 immediatamente e Inerzia 5 alla guida successiva', async (
   for (let i = 0; i < 5; i++) await view.get('[aria-label="Aumenta marcia"]').trigger('click')
   await vi.advanceTimersByTimeAsync(0)
   expect(view.get('[data-testid="power"]').text()).toBe('Power 255')
-  expect(writes[writes.length - 1]).toBe('+255a+000b+000c')
+  expect(writes[writes.length - 1]).toBe(onlyA('+255a'))
   expect(sheet.get('#inertia').element.closest('fieldset[disabled]')).not.toBeNull()
   await view
     .findAll('button')
@@ -396,8 +397,8 @@ it.each(['schermo', 'Remote'])('guida due motori con Inversion da %s', async (so
   })
   const view = mount(HomeView, { attachTo: document.body })
   const sheet = await openSettings(view)
-  await motor(sheet, 'Motore B').trigger('click')
-  await motor(sheet, 'Inverti motore B').trigger('click')
+  await settingSwitch(sheet, 'Motore B').trigger('click')
+  await settingSwitch(sheet, 'Inverti motore B').trigger('click')
   await connectionButton(view, 'Battery Cube').trigger('click')
   await flushPromises()
   const notify = (button: number) => {
@@ -471,8 +472,8 @@ it('azzera il Channel deselezionato anche quando la ripartenza sostituisce lo St
     .find((button) => button.text() === 'Stop')!
     .trigger('click')
   const sheet = await openSettings(view)
-  await motor(sheet, 'Motore B').trigger('click')
-  await motor(sheet, 'Motore A').trigger('click')
+  await settingSwitch(sheet, 'Motore B').trigger('click')
+  await settingSwitch(sheet, 'Motore A').trigger('click')
   await plus.trigger('click')
   expect(writes).toEqual(['b', '+055a+000b+000c'])
   unblock()
@@ -523,9 +524,9 @@ it('usa solo il lato Remote configurato', async () => {
     characteristic.dispatchEvent(new Event('characteristicvaluechanged'))
   }
   await flushPromises()
-  expect(writes).toEqual(['b', '+055a+000b+000c'])
+  expect(writes).toEqual(['b', onlyA('+055a')])
   await vi.advanceTimersByTimeAsync(200)
-  expect(writes).toEqual(['b', '+055a+000b+000c', '+065a+000b+000c', '+075a+000b+000c'])
+  expect(writes).toEqual(['b', onlyA('+055a'), onlyA('+065a'), onlyA('+075a')])
   expect(view.get('[data-testid="step"]').text()).toBe('+1')
   expect(sheet.find('fieldset[disabled]').exists()).toBe(true)
   expect(sheet.get('[role="alert"]').text()).toContain('Ferma la Locomotive')
@@ -545,7 +546,7 @@ it('funziona anche quando localStorage non è disponibile', async () => {
   vi.stubGlobal('navigator', {})
   const view = mount(HomeView, { attachTo: document.body })
   const sheet = await openSettings(view)
-  await motor(sheet, 'Motore B').trigger('click')
-  expect(motor(sheet, 'Motore B').attributes('aria-checked')).toBe('true')
+  await settingSwitch(sheet, 'Motore B').trigger('click')
+  expect(settingSwitch(sheet, 'Motore B').attributes('aria-checked')).toBe('true')
   view.unmount()
 })

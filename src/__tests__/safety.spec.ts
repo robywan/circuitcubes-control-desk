@@ -1,7 +1,7 @@
 import { flushPromises, mount } from '@vue/test-utils'
 import { afterEach, expect, it, vi } from 'vitest'
 import HomeView from '../views/HomeView.vue'
-import { batteryDevice, batteryNotifications, connectionButton } from './battery-fixture'
+import { batteryDevice, batteryNotifications, connectionButton, onlyA } from './battery-fixture'
 
 afterEach(() => {
   vi.unstubAllGlobals()
@@ -61,7 +61,7 @@ it('ferma il Battery Cube prima della disconnessione volontaria', async () => {
 
   await flushPromises()
 
-  expect(messages).toEqual(['b', '+055a+000b+000c', '+000a+000b+000c', 'disconnect'])
+  expect(messages).toEqual(['b', onlyA('+055a'), onlyA('+000a'), 'disconnect'])
 
   expect(view.get('[data-testid="step"]').text()).toBe('0')
 })

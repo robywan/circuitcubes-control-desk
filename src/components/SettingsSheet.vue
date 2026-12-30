@@ -32,10 +32,18 @@ const drivenCount = computed(
   () => channels.filter((channel) => settings.value.channels[channel].driven).length,
 )
 
-function updateChannel(channel: Channel, field: 'driven' | 'inverted', value: boolean) {
+type ChannelField = 'driven' | 'inverted'
+
+function canChange(channel: Channel, field: ChannelField, value = false) {
+  if (!props.stopped) return false
+  const { driven } = settings.value.channels[channel]
+  if (field === 'inverted') return driven
+  return value || !driven || drivenCount.value !== 1
+}
+
+function updateChannel(channel: Channel, field: ChannelField, value: boolean) {
+  if (!canChange(channel, field, value)) return
   const current = settings.value.channels[channel]
-  if (!props.stopped || (field === 'inverted' && !current.driven)) return
-  if (field === 'driven' && !value && current.driven && drivenCount.value === 1) return
   settings.value = {
     ...settings.value,
     channels: { ...settings.value.channels, [channel]: { ...current, [field]: value } },
@@ -87,7 +95,7 @@ function restoreEmpty(event: FocusEvent, value: number) {
                     :id="`driven-${channel}`"
                     :aria-label="`Motore ${channel}`"
                     :model-value="settings.channels[channel].driven"
-                    :disabled="!stopped || (settings.channels[channel].driven && drivenCount === 1)"
+                    :disabled="!canChange(channel, 'driven')"
                     @update:model-value="updateChannel(channel, 'driven', $event)"
                   />
                 </div>
@@ -97,7 +105,7 @@ function restoreEmpty(event: FocusEvent, value: number) {
                     :id="`inverted-${channel}`"
                     :aria-label="`Inverti motore ${channel}`"
                     :model-value="settings.channels[channel].inverted"
-                    :disabled="!stopped || !settings.channels[channel].driven"
+                    :disabled="!canChange(channel, 'inverted')"
                     @update:model-value="updateChannel(channel, 'inverted', $event)"
                   />
                 </div>

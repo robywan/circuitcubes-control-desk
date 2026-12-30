@@ -1,7 +1,7 @@
 import { flushPromises, mount } from '@vue/test-utils'
 import { afterEach, expect, it, vi } from 'vitest'
 import HomeView from '../views/HomeView.vue'
-import { batteryDevice, batteryNotifications, connectionButton } from './battery-fixture'
+import { batteryDevice, batteryNotifications, connectionButton, onlyA } from './battery-fixture'
 
 afterEach(() => {
   vi.useRealTimers()
@@ -47,7 +47,7 @@ it('ferma la Locomotive se l’attivazione del Remote fallisce', async () => {
   expect(remote.gatt.disconnect).toHaveBeenCalledOnce()
   expect(view.text()).toContain('Errore di scrittura')
   expect(view.get('[data-testid="step"]').text()).toBe('0')
-  expect(commands).toEqual(['b', '+055a+000b+000c', '+065a+000b+000c', '+000a+000b+000c'])
+  expect(commands).toEqual(['b', onlyA('+055a'), onlyA('+065a'), onlyA('+000a')])
   view.unmount()
 })
 

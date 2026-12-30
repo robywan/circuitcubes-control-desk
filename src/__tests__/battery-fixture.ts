@@ -9,6 +9,10 @@ export function connectionButton(view: VueWrapper, name: 'Battery Cube' | 'Remot
   return view.findAll('section[aria-labelledby="connections"] > div').find((row) => row.get('strong').text() === name)!.get('button')
 }
 
+export function onlyA(command: string) {
+  return `${command}+000b+000c`
+}
+
 export const txId = '6e400003-b5a3-f393-e0a9-e50e24dcca9e'
 export function batteryDevice<R, T>(rx: R, tx: T, disconnect: () => void = () => {}) {
   return Object.assign(new EventTarget(), {

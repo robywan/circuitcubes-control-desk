@@ -1,7 +1,7 @@
 import { flushPromises, mount } from '@vue/test-utils'
 import { afterEach, expect, it, vi } from 'vitest'
 import HomeView from '../views/HomeView.vue'
-import { batteryDevice, batteryNotifications, connectionButton } from './battery-fixture'
+import { batteryDevice, batteryNotifications, connectionButton, onlyA } from './battery-fixture'
 
 afterEach(() => {
   vi.useRealTimers()
@@ -92,7 +92,7 @@ it('attiva i tasti a ogni connessione anche senza evento iniziale e ferma la Loc
   remote.dispatchEvent(new Event('gattserverdisconnected'))
   await flushPromises()
   expect(view.get('[data-testid="step"]').text()).toBe('0')
-  expect(cubeWrites).toEqual(['b', '+055a+000b+000c', '+055a+000b+000c', '+000a+000b+000c'])
+  expect(cubeWrites).toEqual(['b', onlyA('+055a'), onlyA('+055a'), onlyA('+000a')])
   activePorts.clear()
   await connectionButton(view, 'Remote').trigger('click')
   await flushPromises()
@@ -109,7 +109,7 @@ it('attiva i tasti a ogni connessione anche senza evento iniziale e ferma la Loc
     .trigger('click')
   await flushPromises()
   expect(view.get('[data-testid="step"]').text()).toBe('0')
-  expect(cubeWrites.slice(-2)).toEqual(['+055a+000b+000c', '+000a+000b+000c'])
+  expect(cubeWrites.slice(-2)).toEqual([onlyA('+055a'), onlyA('+000a')])
   view.unmount()
 })
 
