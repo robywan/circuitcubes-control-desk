@@ -74,24 +74,41 @@ it('calcola la Power per ogni Speed step', () => {
       powerCommand(targetPower(step, defaultSettings)),
     ),
   ).toEqual([
-    '-255a',
-    '-211a',
-    '-168a',
-    '-124a',
-    '-080a',
-    '+000a',
-    '+080a',
-    '+124a',
-    '+168a',
-    '+211a',
-    '+255a',
+    '-255a+000b+000c',
+    '-211a+000b+000c',
+    '-168a+000b+000c',
+    '-124a+000b+000c',
+    '-080a+000b+000c',
+    '+000a+000b+000c',
+    '+080a+000b+000c',
+    '+124a+000b+000c',
+    '+168a+000b+000c',
+    '+211a+000b+000c',
+    '+255a+000b+000c',
   ])
 })
 
 it('codifica la Power con tre cifre e il segno', () => {
-  expect(powerCommand(-80)).toBe('-080a')
-  expect(powerCommand(0)).toBe('+000a')
-  expect(powerCommand(255)).toBe('+255a')
+  expect(powerCommand(-80)).toBe('-080a+000b+000c')
+  expect(powerCommand(0)).toBe('+000a+000b+000c')
+  expect(powerCommand(255)).toBe('+255a+000b+000c')
+})
+
+it.each([
+  [55, '+055a-055b+055c'],
+  [-55, '-055a+055b-055c'],
+  [0, '+000a+000b+000c'],
+])('codifica tutti i Driven Channel e le loro Inversion con Power %s', (power, command) => {
+  expect(
+    powerCommand(power, {
+      ...defaultSettings,
+      channels: {
+        A: { driven: true, inverted: false },
+        B: { driven: true, inverted: true },
+        C: { driven: true, inverted: false },
+      },
+    }),
+  ).toBe(command)
 })
 
 it('ignora la Direction opposta durante la frenata a Speed step zero', () => {

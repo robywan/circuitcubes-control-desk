@@ -1,4 +1,4 @@
-import { defaultSettings, STALL_POWER, type Settings } from './settings'
+import { channels, defaultSettings, type Settings, STALL_POWER } from './settings'
 
 export type Action = -1 | 0 | 1
 
@@ -64,11 +64,14 @@ export function brakeStep(step: number, power: number, settings: Settings): numb
 
 export function powerCommand(signedPower: number, settings: Settings = defaultSettings): string {
   const rounded = Math.round(Math.abs(signedPower))
-  return (
-    (signedPower !== 0 && signedPower < 0 !== settings.inverted ? '-' : '+') +
-    String(rounded).padStart(3, '0') +
-    settings.channel.toLowerCase()
-  )
+  const magnitude = String(rounded).padStart(3, '0')
+  return channels
+    .map((channel) => {
+      const { driven, inverted } = settings.channels[channel]
+      const sign = driven && rounded !== 0 && signedPower < 0 !== inverted ? '-' : '+'
+      return `${sign}${driven ? magnitude : '000'}${channel.toLowerCase()}`
+    })
+    .join('')
 }
 
 export function nextStep(step: number, action: Action, signedPower: number): number {

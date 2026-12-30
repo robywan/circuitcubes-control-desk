@@ -3,9 +3,10 @@ export const STALL_POWER = 55
 
 export const channels = ['A', 'B', 'C'] as const
 
+export type Channel = (typeof channels)[number]
+
 export interface Settings {
-  channel: (typeof channels)[number]
-  inverted: boolean
+  channels: Record<Channel, { driven: boolean; inverted: boolean }>
   minPower: number
   maxPower: number
   inertia: number
@@ -14,8 +15,11 @@ export interface Settings {
 }
 
 export const defaultSettings: Settings = {
-  channel: 'A',
-  inverted: false,
+  channels: {
+    A: { driven: true, inverted: false },
+    B: { driven: false, inverted: false },
+    C: { driven: false, inverted: false },
+  },
   minPower: 80,
   maxPower: 255,
   inertia: 2,
@@ -49,9 +53,18 @@ export function loadSettings(raw: string | null): Settings {
   const minPower = validPower(data.minPower) ? data.minPower : defaultSettings.minPower
   const maxPower = validPower(data.maxPower) ? data.maxPower : defaultSettings.maxPower
 
+  const loadChannel = (channel: Channel) => ({
+    driven: data.channels?.[channel]?.driven === true,
+    inverted: data.channels?.[channel]?.inverted === true,
+  })
+  const loadedChannels = { A: loadChannel('A'), B: loadChannel('B'), C: loadChannel('C') }
+  if (!channels.some((channel) => loadedChannels[channel].driven)) {
+    for (const channel of channels)
+      loadedChannels[channel] = { ...defaultSettings.channels[channel] }
+  }
+
   return {
-    channel: channels.find((channel) => channel === data.channel) ?? defaultSettings.channel,
-    inverted: typeof data.inverted === 'boolean' ? data.inverted : defaultSettings.inverted,
+    channels: loadedChannels,
     minPower: minPower <= maxPower ? minPower : defaultSettings.minPower,
     maxPower: minPower <= maxPower ? maxPower : defaultSettings.maxPower,
     inertia: validInertia(data.inertia) ? data.inertia : defaultSettings.inertia,

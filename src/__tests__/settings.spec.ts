@@ -1,5 +1,11 @@
 import { expect, it } from 'vitest'
-import { loadSettings } from '../domain/settings'
+import { defaultSettings, loadSettings } from '../domain/settings'
+
+const defaultChannels = {
+  A: { driven: true, inverted: false },
+  B: { driven: false, inverted: false },
+  C: { driven: false, inverted: false },
+}
 
 it('carica valori validi e ripristina quelli mancanti o non validi', () => {
   expect(
@@ -7,8 +13,7 @@ it('carica valori validi e ripristina quelli mancanti o non validi', () => {
       '{"channel":"B","inverted":true,"minPower":100,"maxPower":200,"remoteSide":"right"}',
     ),
   ).toEqual({
-    channel: 'B',
-    inverted: true,
+    channels: defaultChannels,
     minPower: 100,
     maxPower: 200,
     inertia: 2,
@@ -18,8 +23,7 @@ it('carica valori validi e ripristina quelli mancanti o non validi', () => {
   expect(
     loadSettings('{"channel":"D","inverted":1,"minPower":-1,"maxPower":256,"remoteSide":"x"}'),
   ).toEqual({
-    channel: 'A',
-    inverted: false,
+    channels: defaultChannels,
     minPower: 80,
     maxPower: 255,
     inertia: 2,
@@ -28,8 +32,7 @@ it('carica valori validi e ripristina quelli mancanti o non validi', () => {
   })
   expect(loadSettings('{')).toEqual(loadSettings(null))
   expect(loadSettings('{"minPower":200,"maxPower":100}')).toEqual({
-    channel: 'A',
-    inverted: false,
+    channels: defaultChannels,
     minPower: 80,
     maxPower: 255,
     inertia: 2,
@@ -83,4 +86,29 @@ it.each([
   ['{"minPower":0,"maxPower":0}', 80, 255],
 ])('risolve i fallback rispettando minima ≤ massima: %s', (raw, minPower, maxPower) => {
   expect(loadSettings(raw)).toMatchObject({ minPower, maxPower })
+})
+
+it('carica le voci dei Channel e accetta solo booleani true', () => {
+  expect(
+    loadSettings(
+      JSON.stringify({
+        channels: {
+          A: { driven: 1, inverted: true },
+          B: { driven: true, inverted: 'true' },
+        },
+      }),
+    ).channels,
+  ).toEqual({
+    A: { driven: false, inverted: true },
+    B: { driven: true, inverted: false },
+    C: { driven: false, inverted: false },
+  })
+})
+
+it('se manca un Driven Channel ripristina anche le Inversion e restituisce voci nuove', () => {
+  const loaded = loadSettings('{"channels":{"A":{"driven":"true","inverted":true}}}')
+  expect(loaded.channels).toEqual(defaultChannels)
+  loaded.channels.A.inverted = true
+  expect(loadSettings(null).channels).toEqual(defaultChannels)
+  expect(defaultSettings.channels).toEqual(defaultChannels)
 })

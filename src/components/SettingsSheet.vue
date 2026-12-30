@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { computed } from 'vue'
 import { Settings as SettingsIcon } from 'lucide-vue-next'
-import { channels, STALL_POWER, type Settings } from '@/domain/settings'
+import { channels, STALL_POWER, type Channel, type Settings } from '@/domain/settings'
 import {
   NumberField,
   NumberFieldContent,
@@ -28,8 +28,19 @@ function settingField<K extends keyof Settings>(field: K) {
     },
   })
 }
-const channel = settingField('channel')
-const inverted = settingField('inverted')
+const drivenCount = computed(
+  () => channels.filter((channel) => settings.value.channels[channel].driven).length,
+)
+
+function updateChannel(channel: Channel, field: 'driven' | 'inverted', value: boolean) {
+  const current = settings.value.channels[channel]
+  if (!props.stopped || (field === 'inverted' && !current.driven)) return
+  if (field === 'driven' && !value && current.driven && drivenCount.value === 1) return
+  settings.value = {
+    ...settings.value,
+    channels: { ...settings.value.channels, [channel]: { ...current, [field]: value } },
+  }
+}
 const remoteSide = settingField('remoteSide')
 const minPower = settingField('minPower')
 const maxPower = settingField('maxPower')
@@ -63,18 +74,35 @@ function restoreEmpty(event: FocusEvent, value: number) {
         </Alert>
         <!-- Reka controls also need disabled props to prevent their own keyboard and pointer handlers. -->
         <fieldset :disabled="!stopped" class="space-y-4 disabled:opacity-50">
-          <RadioGroup v-model="channel" :disabled="!stopped" aria-labelledby="channel-label">
-            <div id="channel-label" class="font-semibold">Channel</div>
-            <div class="flex gap-4">
-              <div v-for="option in channels" :key="option" class="flex items-center gap-2">
-                <RadioGroupItem :id="`channel-${option}`" :value="option" />
-                <Label :for="`channel-${option}`">{{ option }}</Label>
+          <div role="group" aria-labelledby="motors-label" aria-describedby="motors-description">
+            <div id="motors-label" class="font-semibold">Motori</div>
+            <p id="motors-description" class="text-muted-foreground text-sm">
+              Almeno un motore deve restare selezionato.
+            </p>
+            <div class="mt-2 space-y-2">
+              <div v-for="channel in channels" :key="channel" class="grid grid-cols-2 gap-3">
+                <div class="flex items-center gap-2">
+                  <Label :for="`driven-${channel}`">{{ channel }}</Label>
+                  <Switch
+                    :id="`driven-${channel}`"
+                    :aria-label="`Motore ${channel}`"
+                    :model-value="settings.channels[channel].driven"
+                    :disabled="!stopped || (settings.channels[channel].driven && drivenCount === 1)"
+                    @update:model-value="updateChannel(channel, 'driven', $event)"
+                  />
+                </div>
+                <div class="flex items-center gap-2">
+                  <Label :for="`inverted-${channel}`">Inverti</Label>
+                  <Switch
+                    :id="`inverted-${channel}`"
+                    :aria-label="`Inverti motore ${channel}`"
+                    :model-value="settings.channels[channel].inverted"
+                    :disabled="!stopped || !settings.channels[channel].driven"
+                    @update:model-value="updateChannel(channel, 'inverted', $event)"
+                  />
+                </div>
               </div>
             </div>
-          </RadioGroup>
-          <div class="flex items-center gap-2">
-            <Switch id="inverted" v-model="inverted" :disabled="!stopped" />
-            <Label for="inverted">Inversione senso di marcia</Label>
           </div>
           <!-- Remount Reka NumberFields to discard edits pending when movement starts. -->
           <div :key="String(stopped)" class="space-y-4">

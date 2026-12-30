@@ -1,7 +1,12 @@
 import { DOMWrapper, enableAutoUnmount, flushPromises, mount } from '@vue/test-utils'
 import { afterEach, expect, it, vi } from 'vitest'
 import HomeView from '../views/HomeView.vue'
-import { batteryDevice, batteryNotifications, connectionButton, openSettings } from './battery-fixture'
+import {
+  batteryDevice,
+  batteryNotifications,
+  connectionButton,
+  openSettings,
+} from './battery-fixture'
 
 enableAutoUnmount(afterEach)
 
@@ -28,7 +33,39 @@ it('apre le Impostazioni nello Sheet', async () => {
   view.unmount()
 })
 
-it('salva le impostazioni, consente le modifiche solo con la Locomotive ferma e applica Channel e Power', async () => {
+const motor = (sheet: DOMWrapper<Element>, name: string) =>
+  sheet.get<HTMLButtonElement>(`[role="switch"][aria-label="${name}"]`)
+
+it('mantiene almeno un Driven Channel e ricorda la sua Inversion', async () => {
+  const view = mount(HomeView, { attachTo: document.body })
+  const sheet = await openSettings(view)
+  const a = motor(sheet, 'Motore A')
+  const b = motor(sheet, 'Motore B')
+  const c = motor(sheet, 'Motore C')
+  const invertB = motor(sheet, 'Inverti motore B')
+  const group = sheet.get('[role="group"][aria-labelledby="motors-label"]')
+  expect(group.get(`#${group.attributes('aria-describedby')}`).text()).toBe(
+    'Almeno un motore deve restare selezionato.',
+  )
+  expect(a.attributes('aria-checked')).toBe('true')
+  expect(a.element.disabled).toBe(true)
+  expect(b.attributes('aria-checked')).toBe('false')
+  expect(c.attributes('aria-checked')).toBe('false')
+  expect(invertB.element.disabled).toBe(true)
+  expect(motor(sheet, 'Inverti motore C').element.disabled).toBe(true)
+  await b.trigger('click')
+  expect(a.element.disabled).toBe(false)
+  await invertB.trigger('click')
+  await b.trigger('click')
+  expect(invertB.element.disabled).toBe(true)
+  await b.trigger('click')
+  expect(invertB.attributes('aria-checked')).toBe('true')
+  await a.trigger('click')
+  expect(a.attributes('aria-checked')).toBe('false')
+  expect(b.element.disabled).toBe(true)
+})
+
+it('salva le impostazioni, consente le modifiche solo con la Locomotive ferma e applica Driven Channel, Inversion e Power', async () => {
   vi.useFakeTimers()
   const writes: string[] = []
   const device = batteryDevice(
@@ -43,36 +80,52 @@ it('salva le impostazioni, consente le modifiche solo con la Locomotive ferma e 
   vi.stubGlobal('navigator', { bluetooth: { requestDevice: async () => device } })
   const view = mount(HomeView, { attachTo: document.body })
   const sheet = await openSettings(view)
-  expect(sheet.get('[role="radiogroup"][aria-labelledby="channel-label"]').text()).toContain('Channel')
-  await sheet.get('button[role="radio"][value="B"]').trigger('click')
-  await sheet.get('button[role="switch"]').trigger('click')
+  await motor(sheet, 'Motore B').trigger('click')
+  await motor(sheet, 'Motore A').trigger('click')
+  await motor(sheet, 'Inverti motore B').trigger('click')
   await sheet.get('#min-power').setValue('100')
   await sheet.get('#min-power').trigger('blur')
   await sheet.get('#max-power').setValue('99')
   await sheet.get('#max-power').trigger('blur')
   expect((sheet.get('#max-power').element as HTMLInputElement).value).toBe('100')
-  expect(sheet.get('[role="radiogroup"][aria-labelledby="remote-side-label"]').text()).toContain('Lato del Remote')
+  expect(sheet.get('[role="radiogroup"][aria-labelledby="remote-side-label"]').text()).toContain(
+    'Lato del Remote',
+  )
   await sheet.get('button[role="radio"][value="right"]').trigger('click')
   view.unmount()
   const reloaded = mount(HomeView, { attachTo: document.body })
   const reloadedSheet = await openSettings(reloaded)
-  expect(reloadedSheet.get('button[role="radio"][value="B"]').attributes('aria-checked')).toBe('true')
-  expect(reloadedSheet.get('button[role="switch"]').attributes('aria-checked')).toBe('true')
+  expect(motor(reloadedSheet, 'Motore A').attributes('aria-checked')).toBe('false')
+  expect(motor(reloadedSheet, 'Motore B').attributes('aria-checked')).toBe('true')
+  expect(motor(reloadedSheet, 'Inverti motore B').attributes('aria-checked')).toBe('true')
   expect((reloadedSheet.get('#min-power').element as HTMLInputElement).value).toBe('100')
-  expect(reloadedSheet.get('button[role="radio"][value="right"]').attributes('aria-checked')).toBe('true')
+  expect(reloadedSheet.get('button[role="radio"][value="right"]').attributes('aria-checked')).toBe(
+    'true',
+  )
   await connectionButton(reloaded, 'Battery Cube').trigger('click')
   await flushPromises()
   await reloaded.get('button[aria-label="Aumenta marcia"]').trigger('click')
   await vi.advanceTimersByTimeAsync(500)
-  expect(writes).toEqual(['b', '-055b', '-057b', '-060b', '-062b', '-064b', '-066b'])
-  expect((reloadedSheet.get('fieldset[disabled]').element as HTMLFieldSetElement).disabled).toBe(true)
+  expect(writes).toEqual([
+    'b',
+    '+000a-055b+000c',
+    '+000a-057b+000c',
+    '+000a-060b+000c',
+    '+000a-062b+000c',
+    '+000a-064b+000c',
+    '+000a-066b+000c',
+  ])
+  expect((reloadedSheet.get('fieldset[disabled]').element as HTMLFieldSetElement).disabled).toBe(
+    true,
+  )
   for (const control of reloadedSheet.findAll('[role="radio"], [role="switch"]')) {
     expect((control.element as HTMLButtonElement).disabled).toBe(true)
   }
-  await reloadedSheet.get('button[role="radio"][value="A"]').trigger('click')
-  await reloadedSheet.get('button[role="switch"]').trigger('click')
-  expect(reloadedSheet.get('button[role="radio"][value="B"]').attributes('aria-checked')).toBe('true')
-  expect(reloadedSheet.get('button[role="switch"]').attributes('aria-checked')).toBe('true')
+  await motor(reloadedSheet, 'Motore A').trigger('click')
+  await motor(reloadedSheet, 'Inverti motore B').trigger('click')
+  expect(motor(reloadedSheet, 'Motore A').attributes('aria-checked')).toBe('false')
+  expect(motor(reloadedSheet, 'Motore B').attributes('aria-checked')).toBe('true')
+  expect(motor(reloadedSheet, 'Inverti motore B').attributes('aria-checked')).toBe('true')
   reloaded.unmount()
 })
 
@@ -184,9 +237,12 @@ it('applica Inerzia 0 immediatamente e Inerzia 5 alla guida successiva', async (
   vi.useFakeTimers()
   const writes: string[] = []
   const device = batteryDevice(
-    { properties: { write: true }, writeValueWithResponse: async (value: Uint8Array) => {
-      writes.push(new TextDecoder().decode(value))
-    } },
+    {
+      properties: { write: true },
+      writeValueWithResponse: async (value: Uint8Array) => {
+        writes.push(new TextDecoder().decode(value))
+      },
+    },
     batteryNotifications(),
   )
   vi.stubGlobal('navigator', { bluetooth: { requestDevice: async () => device } })
@@ -199,9 +255,12 @@ it('applica Inerzia 0 immediatamente e Inerzia 5 alla guida successiva', async (
   for (let i = 0; i < 5; i++) await view.get('[aria-label="Aumenta marcia"]').trigger('click')
   await vi.advanceTimersByTimeAsync(0)
   expect(view.get('[data-testid="power"]').text()).toBe('Power 255')
-  expect(writes[writes.length - 1]).toBe('+255a')
+  expect(writes[writes.length - 1]).toBe('+255a+000b+000c')
   expect(sheet.get('#inertia').element.closest('fieldset[disabled]')).not.toBeNull()
-  await view.findAll('button').find((button) => button.text() === 'Stop')!.trigger('click')
+  await view
+    .findAll('button')
+    .find((button) => button.text() === 'Stop')!
+    .trigger('click')
   await sheet.get('#inertia').setValue('5')
   await sheet.get('#inertia').trigger('blur')
   for (let i = 0; i < 5; i++) await view.get('[aria-label="Aumenta marcia"]').trigger('click')
@@ -256,8 +315,12 @@ it('mostra la Power fuori dalle regioni live e blocca le impostazioni durante la
   expect(display.text()).toBe('Power 0')
   expect(sheet.find('fieldset[disabled]').exists()).toBe(false)
   expect(sheet.find('[role="alert"]').exists()).toBe(false)
-  for (const control of sheet.findAll('[role="radio"], [role="switch"]')) {
-    expect((control.element as HTMLButtonElement).disabled).toBe(false)
+  for (const control of sheet.findAll<HTMLButtonElement>('[role="radio"], [role="switch"]')) {
+    expect(control.element.disabled).toBe(
+      ['Motore A', 'Inverti motore B', 'Inverti motore C'].includes(
+        control.attributes('aria-label') ?? '',
+      ),
+    )
   }
   view.unmount()
   vi.useRealTimers()
@@ -276,7 +339,7 @@ it('accoda solo la Power più recente se una scrittura è lenta', async () => {
       writeValueWithResponse: (value: Uint8Array) => {
         const message = new TextDecoder().decode(value)
         messages.push(message)
-        return message === '+055a' ? blocked : Promise.resolve()
+        return message === '+055a+000b+000c' ? blocked : Promise.resolve()
       },
     },
     batteryNotifications(),
@@ -287,22 +350,134 @@ it('accoda solo la Power più recente se una scrittura è lenta', async () => {
   await vi.advanceTimersByTimeAsync(0)
   for (let i = 0; i < 5; i++) await view.get('[aria-label="Aumenta marcia"]').trigger('click')
   await vi.advanceTimersByTimeAsync(500)
-  expect(messages).toEqual(['b', '+055a'])
+  expect(messages).toEqual(['b', '+055a+000b+000c'])
   finish()
   await vi.advanceTimersByTimeAsync(0)
-  expect(messages).toEqual(['b', '+055a', '+105a'])
+  expect(messages).toEqual(['b', '+055a+000b+000c', '+105a+000b+000c'])
   await vi.advanceTimersByTimeAsync(100)
-  expect(messages).toEqual(['b', '+055a', '+105a', '+115a'])
+  expect(messages).toEqual(['b', '+055a+000b+000c', '+105a+000b+000c', '+115a+000b+000c'])
   await view
     .findAll('button')
     .find((button) => button.text() === 'Stop')!
     .trigger('click')
   await vi.advanceTimersByTimeAsync(0)
-  expect(messages[messages.length - 1]).toBe('+000a')
+  expect(messages[messages.length - 1]).toBe('+000a+000b+000c')
   expect(view.get('[data-testid="power"]').text()).toBe('Power 0')
   await vi.advanceTimersByTimeAsync(1000)
-  expect(messages[messages.length - 1]).toBe('+000a')
+  expect(messages[messages.length - 1]).toBe('+000a+000b+000c')
   view.unmount()
+})
+
+it.each(['schermo', 'Remote'])('guida due motori con Inversion da %s', async (source) => {
+  vi.useFakeTimers()
+  const writes: string[] = []
+  const cube = batteryDevice(
+    {
+      properties: { write: true },
+      writeValueWithResponse: async (bytes: Uint8Array) => {
+        writes.push(new TextDecoder().decode(bytes))
+      },
+    },
+    batteryNotifications(),
+  )
+  const characteristic = Object.assign(new EventTarget(), {
+    value: new DataView(new ArrayBuffer(0)),
+    startNotifications: async () => {},
+    writeValueWithResponse: async () => {},
+  })
+  const remote = batteryDevice(characteristic, batteryNotifications())
+  vi.stubGlobal('navigator', {
+    bluetooth: {
+      requestDevice: vi
+        .fn<() => Promise<typeof cube | typeof remote>>()
+        .mockResolvedValueOnce(cube)
+        .mockResolvedValueOnce(remote),
+    },
+  })
+  const view = mount(HomeView, { attachTo: document.body })
+  const sheet = await openSettings(view)
+  await motor(sheet, 'Motore B').trigger('click')
+  await motor(sheet, 'Inverti motore B').trigger('click')
+  await connectionButton(view, 'Battery Cube').trigger('click')
+  await flushPromises()
+  const notify = (button: number) => {
+    characteristic.value = new DataView(Uint8Array.from([5, 0, 0x45, 0, button]).buffer)
+    characteristic.dispatchEvent(new Event('characteristicvaluechanged'))
+  }
+  if (source === 'Remote') {
+    await connectionButton(view, 'Remote').trigger('click')
+    await flushPromises()
+    notify(1)
+    notify(0)
+  } else {
+    await view.get('[aria-label="Aumenta marcia"]').trigger('click')
+  }
+  await vi.advanceTimersByTimeAsync(300)
+  expect(writes).toEqual([
+    'b',
+    '+055a-055b+000c',
+    '+065a-065b+000c',
+    '+075a-075b+000c',
+    '+080a-080b+000c',
+  ])
+  if (source === 'Remote') {
+    notify(0x7f)
+    await flushPromises()
+  } else {
+    const brake = view.get('[aria-label="Freno"]')
+    await brake.trigger('pointerdown')
+    await vi.advanceTimersByTimeAsync(200)
+    await brake.trigger('pointerup')
+    await view.get('[aria-label="Aumenta marcia"]').trigger('click')
+    await flushPromises()
+    await view
+      .findAll('button')
+      .find((button) => button.text() === 'Stop')!
+      .trigger('click')
+    await flushPromises()
+  }
+  expect(writes.slice(5)).toEqual(
+    source === 'Remote'
+      ? ['+000a+000b+000c']
+      : ['+060a-060b+000c', '+000a+000b+000c', '+055a-055b+000c', '+000a+000b+000c'],
+  )
+})
+
+it('azzera il Channel deselezionato anche quando la ripartenza sostituisce lo Stop in coda', async () => {
+  vi.useFakeTimers()
+  const writes: string[] = []
+  let unblock!: () => void
+  const blocked = new Promise<void>((resolve) => {
+    unblock = resolve
+  })
+  const device = batteryDevice(
+    {
+      properties: { write: true },
+      writeValueWithResponse: async (bytes: Uint8Array) => {
+        writes.push(new TextDecoder().decode(bytes))
+        if (writes.length === 2) await blocked
+      },
+    },
+    batteryNotifications(),
+  )
+  vi.stubGlobal('navigator', { bluetooth: { requestDevice: async () => device } })
+  const view = mount(HomeView, { attachTo: document.body })
+  await connectionButton(view, 'Battery Cube').trigger('click')
+  await flushPromises()
+  const plus = view.get('[aria-label="Aumenta marcia"]')
+  await plus.trigger('click')
+  await view
+    .findAll('button')
+    .find((button) => button.text() === 'Stop')!
+    .trigger('click')
+  const sheet = await openSettings(view)
+  await motor(sheet, 'Motore B').trigger('click')
+  await motor(sheet, 'Motore A').trigger('click')
+  await plus.trigger('click')
+  expect(writes).toEqual(['b', '+055a+000b+000c'])
+  unblock()
+  await flushPromises()
+  expect(writes).toEqual(['b', '+055a+000b+000c', '+000a+055b+000c'])
 })
 
 it('usa solo il lato Remote configurato', async () => {
@@ -348,9 +523,9 @@ it('usa solo il lato Remote configurato', async () => {
     characteristic.dispatchEvent(new Event('characteristicvaluechanged'))
   }
   await flushPromises()
-  expect(writes).toEqual(['b', '+055a'])
+  expect(writes).toEqual(['b', '+055a+000b+000c'])
   await vi.advanceTimersByTimeAsync(200)
-  expect(writes).toEqual(['b', '+055a', '+065a', '+075a'])
+  expect(writes).toEqual(['b', '+055a+000b+000c', '+065a+000b+000c', '+075a+000b+000c'])
   expect(view.get('[data-testid="step"]').text()).toBe('+1')
   expect(sheet.find('fieldset[disabled]').exists()).toBe(true)
   expect(sheet.get('[role="alert"]').text()).toContain('Ferma la Locomotive')
@@ -370,7 +545,7 @@ it('funziona anche quando localStorage non è disponibile', async () => {
   vi.stubGlobal('navigator', {})
   const view = mount(HomeView, { attachTo: document.body })
   const sheet = await openSettings(view)
-  await sheet.get('button[role="radio"][value="B"]').trigger('click')
-  expect(sheet.get('button[role="radio"][value="B"]').attributes('aria-checked')).toBe('true')
+  await motor(sheet, 'Motore B').trigger('click')
+  expect(motor(sheet, 'Motore B').attributes('aria-checked')).toBe('true')
   view.unmount()
 })

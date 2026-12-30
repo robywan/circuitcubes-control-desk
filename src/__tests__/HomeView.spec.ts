@@ -44,8 +44,8 @@ it.each([true, false])(
     await flushPromises()
     expect(write.mock.calls.map(([value]) => new TextDecoder().decode(value))).toEqual([
       'b',
-      '+055a',
-      '+000a',
+      '+055a+000b+000c',
+      '+000a+000b+000c',
     ])
     expect(view.get('[data-testid="step"]').text()).toBe('0')
     expect(view.text()).not.toContain('Errore di scrittura')
@@ -121,7 +121,7 @@ it('connette, serializza i comandi e azzera lo Speed step alla disconnessione', 
   await increase.trigger('click')
   await increase.trigger('click')
   expect(write).toHaveBeenCalledTimes(2)
-  expect(new TextDecoder().decode(write.mock.calls[1]![0])).toBe('+055a')
+  expect(new TextDecoder().decode(write.mock.calls[1]![0])).toBe('+055a+000b+000c')
   finish()
   await flushPromises()
   expect(write).toHaveBeenCalledTimes(2)
