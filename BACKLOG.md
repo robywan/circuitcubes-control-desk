@@ -22,3 +22,5 @@ Idee rinviate, da riprendere in iterazioni future. Formato: [TODO.md](https://gi
 - [ ] Tema scuro (variabili shadcn-vue già predisposte) #settings-sheet
 - [ ] Sheet delle Impostazioni in stile banco #driving-desk
 - [ ] Avviso di Remote battery bassa (soglia 20 % da tarare sul Remote reale) #driving-desk
+- [ ] Power minima e massima diverse per motore #multi-motor
+- [ ] Indicazione dei motori selezionati nella Home #multi-motor

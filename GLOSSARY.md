@@ -40,8 +40,16 @@ _Avoid_: Gear, notch, throttle, marcia
 Whether a Locomotive moves forward or in reverse.
 _Avoid_: Senso di marcia, verso
 
+**Driven Channel**:
+A Channel chosen to receive the Power; a Locomotive has at least one, and every driving control acts on all of them at once.
+_Avoid_: Active motor, selected motor, enabled Channel
+
+**Inversion**:
+The property of a Channel whose motor turns the opposite way for the same Direction, so that motors mounted facing opposite ways push the Locomotive the same way.
+_Avoid_: Reverse, inverted Direction
+
 **Power**:
-The 0–255 output level a Battery Cube applies to a Channel.
+The 0–255 output level a Battery Cube applies to the Driven Channels, the same for all of them.
 _Avoid_: Speed, PWM
 
 **Stall power**:
